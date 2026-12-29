@@ -285,7 +285,7 @@ return [
         'from' => ['info@durotechindustries.com.au' => 'Durotech Industries'],
         // 'to' => ['deepak@kodexcc.com'],
         // 'cc' => ['deepaksaini10036@gmail.com'],
-        // 'bcc' => ['deepaksaini10036@gmail.com'],
+        // 'bcc' => ['adminIT@durotechindustries.com.au'],
         'to' => ['kal@durotechindustries.com.au'],
         'cc' => ['info@durotechindustries.com.au'],
         'bcc' => ['sales@durotechindustries.com.au'],

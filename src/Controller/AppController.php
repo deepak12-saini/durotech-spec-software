@@ -19,6 +19,7 @@ use Cake\Core\Configure;
 use Cake\Event\EventInterface;
 use Cake\Http\Response;
 use Cake\Mailer\Email;
+use Cake\Mailer\TransportFactory;
 use App\Utility\EmailFrom;
 use App\Utility\EmailLogo;
 use Cake\Log\Log;
@@ -535,11 +536,40 @@ class AppController extends Controller
                 ->setTo(count($toList) === 1 ? $toList[0] : $toList)
                 ->setSubject($subject)
                 ->setEmailFormat('html')
-                ->setViewVars($variables)
-                ->send();
+                ->setViewVars($variables);
+            $this->applySmtpProfileToEmail($email);
+            $email->send();
         } catch (\Throwable $e) {
             $this->logSmtpFailure($e);
             throw $e; // rethrow to trigger catch in calling method
+        }
+    }
+
+    /**
+     * Force CakePHP SMTP transport + M365-safe From (login mailbox).
+     */
+    protected function applySmtpProfileToEmail(Email $email): void
+    {
+        $transport = Configure::read('Email.default.transport');
+        if (!is_string($transport) || trim($transport) === '' || $transport === 'default') {
+            $transport = 'durotech';
+        }
+        $email->setTransport($transport);
+        $fromName = defined('SITENAME') ? (string)SITENAME : 'Durotech Industries';
+        $smtpAuthFrom = EmailFrom::smtpAuthAddressIfAllowed();
+        if ($smtpAuthFrom === null) {
+            try {
+                $cfg = TransportFactory::getConfig($transport);
+                $user = is_array($cfg) ? (string)($cfg['username'] ?? '') : '';
+                if ($user !== '' && filter_var($user, FILTER_VALIDATE_EMAIL)) {
+                    $smtpAuthFrom = $user;
+                }
+            } catch (\Throwable $e) {
+                $smtpAuthFrom = null;
+            }
+        }
+        if ($smtpAuthFrom !== null) {
+            $email->setFrom([$smtpAuthFrom => $fromName]);
         }
     }
 
@@ -549,6 +579,7 @@ class AppController extends Controller
     protected function trySendEmail(Email $email, string $context = ''): bool
     {
         try {
+            $this->applySmtpProfileToEmail($email);
             $email->send();
 
             return true;
@@ -582,10 +613,22 @@ class AppController extends Controller
 
     protected function logSmtpFailure(\Throwable $e): void
     {
-        $transportName = (string)(Configure::read('Email.default.transport') ?? 'default');
-        $host = (string)(Configure::read('EmailTransport.' . $transportName . '.host') ?? '');
-        $port = (string)(Configure::read('EmailTransport.' . $transportName . '.port') ?? '');
-        $user = (string)(Configure::read('EmailTransport.' . $transportName . '.username') ?? '');
+        $transportName = (string)(Configure::read('Email.default.transport') ?? 'durotech');
+        if ($transportName === '' || $transportName === 'default') {
+            $transportName = 'durotech';
+        }
+        $cfg = [];
+        try {
+            $loaded = TransportFactory::getConfig($transportName);
+            if (is_array($loaded)) {
+                $cfg = $loaded;
+            }
+        } catch (\Throwable $e) {
+            $cfg = (array)Configure::read('EmailTransport.' . $transportName);
+        }
+        $host = (string)($cfg['host'] ?? '');
+        $port = (string)($cfg['port'] ?? '');
+        $user = (string)($cfg['username'] ?? '');
 
         Log::write('error', sprintf(
             'Email SMTP failure [transport=%s host=%s port=%s user=%s]: %s',

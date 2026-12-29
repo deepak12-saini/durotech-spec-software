@@ -62,10 +62,9 @@ if (!defined('CAKE_DOTENV_LOADED')) {
     if ($dotenvFile) {
         (new \josegonzalez\Dotenv\Loader($dotenvFile))
             ->parse()
-            ->skipExisting()
-            ->putenv()
-            ->toEnv()
-            ->toServer();
+            ->putenv(true)
+            ->toEnv(true)
+            ->toServer(true);
     }
 }
 
@@ -168,8 +167,12 @@ if (!Configure::read('App.fullBaseUrl')) {
 
 Cache::setConfig(Configure::consume('Cache'));
 ConnectionManager::setConfig(Configure::consume('Datasources'));
-TransportFactory::setConfig(Configure::consume('EmailTransport'));
-Email::setConfig(Configure::consume('Email'));
+$emailTransportConfig = Configure::consume('EmailTransport');
+TransportFactory::setConfig($emailTransportConfig);
+Configure::write('EmailTransport', $emailTransportConfig);
+$emailConfig = Configure::consume('Email');
+Email::setConfig($emailConfig);
+Configure::write('Email', $emailConfig);
 Log::setConfig(Configure::consume('Log'));
 Security::setSalt(Configure::consume('Security.salt'));
 
